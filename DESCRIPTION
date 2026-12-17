@@ -1,0 +1,36 @@
+Package: hodgerank
+Title: Consistency of Pairwise Comparisons by Combinatorial Hodge
+        Theory
+Version: 0.1.0
+Authors@R: 
+    person("Nikolaos", "Korfiatis", , "nkorf@ionio.gr", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0001-6377-4837"))
+Description: Ranks items from pairwise comparisons, such as A/B test
+    tournaments, paired choices or votes, by HodgeRank, i.e. weighted least squares on the comparison
+    graph (Jiang, Lim, Yao and Ye (2011) <doi:10.1007/s10107-010-0419-x>). The weighted residual is split into a local (curl) part
+    on the triangles of the design and a global (harmonic) part on its
+    longer loops. The package estimates the cyclic share of the evidence
+    that no single ranking can represent, with a parametric bootstrap
+    reference and an interval by test inversion, tests and locates
+    inconsistent triads, standardizes flows for differences in audience
+    composition across comparisons, and evaluates how a fixed traffic
+    budget should be split over tests.
+License: MIT + file LICENSE
+URL: https://github.com/nkorf/hodgerank
+BugReports: https://github.com/nkorf/hodgerank/issues
+Depends: R (>= 4.1.0)
+Encoding: UTF-8
+LazyData: true
+Imports: generics, graphics, Matrix, parallel, rlang (>= 1.0.0), stats,
+        tibble, utils
+Suggests: ggplot2 (>= 3.5.0), knitr, rmarkdown, testthat (>= 3.0.0)
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.1
+NeedsCompilation: no
+Packaged: 2026-11-22 21:54:05 UTC; isdlab
+Author: Nikolaos Korfiatis [aut, cre] (ORCID:
+    <https://orcid.org/0000-0001-6377-4837>)
+Maintainer: Nikolaos Korfiatis <nkorf@ionio.gr>
+Repository: CRAN
+Date/Publication: 2026-12-17 15:50:02 UTC

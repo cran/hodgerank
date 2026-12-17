@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="600" viewBox="0 0 518 600">
+  <title>hodgerank</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e8b04a"/>
+    </marker>
+    <marker id="arrc" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#cfe3f2"/>
+    </marker>
+  </defs>
+  <polygon points="259,6 512,152 512,448 259,594 6,448 6,152" fill="#14324a" stroke="#e8b04a" stroke-width="12" stroke-linejoin="round"/>
+  <!-- comparison flows going round the triangle: a cycle no ranking can represent -->
+  <line x1="276.0" y1="189.5" x2="357.0" y2="329.8" stroke="#e8b04a" stroke-width="9" stroke-linecap="round" marker-end="url(#arr)"/>
+  <line x1="345" y1="368" x2="183" y2="368" stroke="#e8b04a" stroke-width="9" stroke-linecap="round" marker-end="url(#arr)"/>
+  <line x1="156.0" y1="338.5" x2="237.0" y2="198.2" stroke="#e8b04a" stroke-width="9" stroke-linecap="round" marker-end="url(#arr)"/>
+  <!-- curl -->
+  <path d="M 291 304 A 32 32 0 1 1 278 273" fill="none" stroke="#cfe3f2" stroke-width="7" stroke-linecap="round" marker-end="url(#arrc)"/>
+  <circle cx="259" cy="160" r="25" fill="#f3f1ea" stroke="#0d2233" stroke-width="5"/>
+  <circle cx="379" cy="368" r="25" fill="#f3f1ea" stroke="#0d2233" stroke-width="5"/>
+  <circle cx="139" cy="368" r="25" fill="#f3f1ea" stroke="#0d2233" stroke-width="5"/>
+  <text x="259" y="468" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="66" font-weight="600" fill="#f3f1ea" letter-spacing="1">hodgerank</text>
+</svg>

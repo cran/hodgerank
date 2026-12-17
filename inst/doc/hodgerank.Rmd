@@ -1,0 +1,249 @@
+---
+title: "Consistency of pairwise comparisons with hodgerank"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Consistency of pairwise comparisons with hodgerank}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5, fig.height = 4, dpi = 96,
+                      out.width = "100%")
+set.seed(1)
+has_gg <- requireNamespace("ggplot2", quietly = TRUE)
+```
+
+Many marketing decisions rest on pairwise evidence: A/B tests between two
+variants, paired choices in a taste test, or votes between two products.
+A ranking summarises such evidence with one score per item, which is only
+adequate if the evidence is consistent with a single order. HodgeRank (Jiang,
+Lim, Yao and Ye 2011) fits the scores by weighted least squares on the
+comparison graph and splits what the scores cannot explain into a local part,
+on the triangles of the design, and a global part, on its longer loops.
+
+```{r, message = FALSE}
+library(hodgerank)
+```
+
+```{r, eval = has_gg, message = FALSE}
+library(ggplot2)
+```
+
+The constructors take a data frame followed by bare column names, so an
+analysis can be written as a pipe; they also accept plain vectors. The
+results have `tidy()`, `glance()` and `augment()` methods that return
+tibbles, and `autoplot()` methods for ggplot2.
+
+## Paired choices
+
+`taste_test` holds 2,807 paired choices among eight snacks. `hr_edges()`
+aggregates them into one row per compared pair, and `hodgerank()` fits the
+scores and decomposes the residual.
+
+```{r}
+fit <- taste_test |> hr_edges(winner, loser) |> hodgerank()
+fit
+tidy(fit, conf.int = TRUE)
+```
+
+```{r, eval = has_gg, fig.height = 3.5, fig.alt = "Dot plot of the eight snack scores with confidence intervals."}
+autoplot(fit)
+```
+
+The comparison graph shows where the scores fail. Items sit on a circle in
+score order; each compared pair is a line, red where the lower-ranked item
+does better than its score implies.
+
+```{r, eval = has_gg, fig.height = 5, fig.alt = "Comparison graph of the eight snacks on a circle, pairs coloured by the residual against the ranking."}
+autoplot(fit, type = "graph")
+```
+
+```{r, eval = has_gg, fig.height = 2.6, fig.alt = "Bar chart of the share of flow energy explained by a ranking and by local and global cycles."}
+autoplot(fit, type = "decomposition")
+```
+
+The cyclic parts of the decomposition include sampling noise. The
+chi-square reference for `Q` assumes many independent comparisons per pair;
+`cyclic_share()` gives a parametric bootstrap reference under the
+Bradley-Terry model fitted to the data and the share of the systematic
+evidence that no ranking can represent, with an interval.
+
+```{r}
+cs <- cyclic_share(fit, B = 199)
+cs
+tidy(cs)
+```
+
+```{r, eval = has_gg, fig.height = 3.2, fig.alt = "Histogram of Q under the bootstrap null with the observed Q marked."}
+autoplot(cs)
+```
+
+`hr_triangles()` locates the inconsistency on triads of items, with
+Benjamini-Hochberg q-values and, given the bootstrap, family-wise p-values
+from the null distribution of the largest |z|.
+
+```{r}
+tri <- hr_triangles(fit, cs)
+tri
+```
+
+```{r, eval = has_gg, fig.height = 4, fig.alt = "Lollipop chart of the triangle z statistics, coloured by the Benjamini-Hochberg decision."}
+autoplot(tri, n = 12)
+```
+
+`augment()` returns the pairs with their flows, the part explained by the
+scores and the residual split into its local and global parts:
+
+```{r}
+augment(fit)
+```
+
+## Audience composition
+
+Cycles need not come from intransitive tastes. In `taste_test` each age
+segment ranks the snacks consistently, but the segments disagree and the
+share of each segment differs from pair to pair. `hr_standardize()` computes
+the flows within each segment and averages them with the same weights on
+every pair, which removes the composition effect.
+
+```{r}
+s <- taste_test |> hr_standardize(winner, loser, segment)
+s
+cyclic_share(s$standardized, method = "chisq")
+```
+
+```{r, eval = has_gg, fig.height = 3.5, fig.alt = "Dumbbell chart of the pooled and standardized score of each snack."}
+autoplot(s)
+```
+
+## A tournament of A/B tests
+
+`ab_tests` summarises 20 A/B tests among ten landing pages, split by device.
+`hr_ab()` turns each test into a log odds ratio of conversion and pools tests
+of the same pair.
+
+```{r}
+fit_ab <- ab_tests |>
+  hr_ab(variant_a, variant_b, conv_a, n_a, conv_b, n_b, test = test) |>
+  hodgerank()
+fit_ab
+cyclic_share(fit_ab, B = 199)
+```
+
+Mobile and desktop visitors rank the pages differently and the mobile share
+varies across tests. Standardizing by device removes the inconsistency:
+
+```{r}
+ab_tests |>
+  hr_ab(variant_a, variant_b, conv_a, n_a, conv_b, n_b, stratum = device, test = test) |>
+  hodgerank() |>
+  cyclic_share(B = 199)
+```
+
+## Designing the tournament
+
+A champion-challenger chain is a tree: it has no loops (`cycle_rank()` is
+zero), so it cannot reveal any inconsistency. With a fixed traffic budget,
+`hr_budget()` gives the power of the consistency test for each number of
+tests.
+
+```{r}
+b <- hr_budget(n = 12, N = 40000, gamma2 = 0.004)
+attr(b, "best")
+```
+
+```{r, eval = has_gg, fig.height = 3.2, fig.alt = "Line chart of the power of the consistency test against the number of tests."}
+autoplot(b)
+```
+
+Without ggplot2, `plot()` gives base-graphics versions of the score, null
+and budget plots.
+
+## Related software
+
+Several R packages fit models for paired comparisons and rankings that assume
+one underlying order:
+
+- **BradleyTerry2** (Turner and Firth 2012);
+- **PlackettLuce** (Turner et al. 2020);
+- **prefmod** (Hatzinger and Dittrich 2012);
+- **psychotools**.
+
+They estimate the order but do not measure or locate the inconsistency of the
+evidence. **eba** fits elimination-by-aspects models, which allow some
+intransitive choices (Wickelmaier and Schmid 2004).
+
+The closest analogue on CRAN comes from network meta-analysis:
+`decomp.design()` in **netmeta** splits the Q statistic of a network of
+treatment comparisons into heterogeneity within designs and inconsistency
+between designs (Krahn, Binder and König 2013).
+
+HodgeRank has been implemented outside CRAN:
+
+- MATLAB code accompanying Xu et al. (2018);
+- Mathematica code accompanying Oliveira et al. (2024);
+- a Python implementation of the spectral inconsistency entropy (Nauheimer
+  2026), which separates local from systemic contradictions through the
+  eigenspaces of the Hodge Laplacian;
+- the Item Response Warehouse vignette *Are competitions transitive?* (2026),
+  which computes the HodgeRank cyclic share against a Bradley-Terry bootstrap
+  across many competition data sets.
+
+That vignette also shows that a null simulated from the fitted strengths is
+too predictable when pairs meet rarely, because the fitted strengths include
+estimation noise. The `shrink` argument of `cyclic_share()` addresses this.
+Its default rescales the strengths by an empirical-Bayes factor, which is
+close to one when every pair has many comparisons. In simulations the
+default kept its nominal size with five or more comparisons per pair; with a
+single comparison per pair no option gave a calibrated test, and
+`cyclic_share()` warns in such designs (see `?cyclic_share`).
+
+```{r}
+cyclic_share(fit, B = 199, shrink = "eb")$shrink
+```
+
+## References
+
+Hatzinger, R. and Dittrich, R. (2012). prefmod: An R package for modeling
+preferences based on paired comparisons, rankings, or ratings. *Journal of
+Statistical Software*, 48(10).
+
+Higgins, J. P. T. and Thompson, S. G. (2002). Quantifying heterogeneity in a
+meta-analysis. *Statistics in Medicine*, 21, 1539-1558.
+
+Hunter, D. R. (2004). MM algorithms for generalized Bradley-Terry models.
+*The Annals of Statistics*, 32, 384-406.
+
+Item Response Warehouse (2026). Are competitions transitive? Cycles and luck
+in pairwise data. <https://itemresponsewarehouse.org/vignettes/intransitivity.html>
+
+Jiang, X., Lim, L.-H., Yao, Y. and Ye, Y. (2011). Statistical ranking and
+combinatorial Hodge theory. *Mathematical Programming*, 127, 203-244.
+
+Krahn, U., Binder, H. and König, J. (2013). A graphical tool for locating
+inconsistency in network meta-analyses. *BMC Medical Research Methodology*,
+13, 35.
+
+Nauheimer, T. (2026). Spectral inconsistency entropy: distinguishing local
+from systemic contradictions in pairwise comparison graphs.
+<https://github.com/nauheimervater/spectral-inconsistency-entropy>
+
+Oliveira, L., Lunardi, J., Calçada, M., Pereira, A., de Jesuz, D. and Costa,
+C. (2024). HodgeRank as a new tool to explore the structure of a social
+representation. *Frontiers in Physics*, 12.
+
+Turner, H. and Firth, D. (2012). Bradley-Terry models in R: the BradleyTerry2
+package. *Journal of Statistical Software*, 48(9).
+
+Turner, H., van Etten, J., Firth, D. and Kosmidis, I. (2020). Modelling
+rankings in R: the PlackettLuce package. *Computational Statistics*, 35,
+1027-1057.
+
+Wickelmaier, F. and Schmid, C. (2004). A Matlab function to estimate choice
+model parameters from paired-comparison data. *Behavior Research Methods,
+Instruments, and Computers*, 36, 29-40.
+
+Xu, Q., Xiong, J., Chen, X., Huang, Q. and Yao, Y. (2018). HodgeRank with
+information maximization for crowdsourced pairwise ranking aggregation.
+*Proceedings of the AAAI Conference on Artificial Intelligence*, 32(1).
